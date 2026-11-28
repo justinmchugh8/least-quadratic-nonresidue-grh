@@ -6,7 +6,7 @@ A computational investigation of the least quadratic non-residue n(p) for all
 odd primes p up to 10^10, compared with bounds that hold assuming the
 Generalized Riemann Hypothesis (GRH).
 
-Report DOI: https://doi.org/10.5281/zenodo.XXXXXXX
+Report DOI: https://doi.org/10.5281/zenodo.24613901
 
 ## Summary
 - n(p) was computed exactly for all 455,052,510 odd primes up to 10^10.
