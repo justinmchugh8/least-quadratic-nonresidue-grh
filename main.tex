@@ -1,0 +1,570 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1.15in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf,format=hang]{caption}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\newcommand{\TotNine}{\ensuremath{50{,}847{,}533}}
+\newcommand{\TotTen}{\ensuremath{455{,}052{,}510}}
+\newcommand{\MaxNine}{83}
+\newcommand{\MaxNinePrime}{\ensuremath{131{,}486{,}759}}
+\newcommand{\MaxTen}{101}
+\newcommand{\MaxTenPrime}{\ensuremath{7{,}979{,}490{,}791}}
+\newcommand{\LastBach}{1040}
+\newcommand{\LastLLS}{520}
+\newcommand{\LastRatio}{0.194}
+\newcommand{\MaxRatioGeFive}{0.792}
+\newcommand{\ChiSq}{296.3}
+\newcommand{\ChiDF}{23}
+\newcommand{\ChiP}{\ensuremath{2.6\times 10^{-49}}}
+\newcommand{\BulkChi}{0.81}
+\newcommand{\BulkCells}{11}
+\newcommand{\BulkCdf}{1.7\times 10^{-5}}
+\newcommand{\NumCells}{24}
+\newcommand{\ModA}{\ensuremath{8.0\times 10^{11}}}
+\newcommand{\ModB}{\ensuremath{3.0\times 10^{13}}}
+\newcommand{\ModC}{\ensuremath{5.2\times 10^{16}}}
+
+\newcommand{\authorname}{Justin McHugh}
+\DeclareMathOperator{\lcm}{lcm}
+\newcommand{\legendre}[2]{\left(\frac{#1}{#2}\right)}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{1.2em}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=6pt,breaklines=true,frame=single,rulecolor=\color{gray!60},columns=fullflexible,
+  keywordstyle=\color{blue!50!black},commentstyle=\color{gray},showstringspaces=false}
+
+\title{\textbf{How Conservative Is the GRH Bound on the\\ Least Quadratic Non-Residue?}\\[0.4em]
+\large A Computational Investigation for All Primes up to $10^{10}$}
+\author{\authorname\\ \small University of Miami}
+\date{November 24, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent For an odd prime $p$, let $n(p)$ denote the least positive integer that is a quadratic
+non-residue modulo $p$. Assuming the Generalized Riemann Hypothesis (GRH) for Dirichlet
+$L$-functions, it is known that $n(p)<2(\ln p)^2$ (Bach) and, more sharply, $n(p)<(\ln p)^2$ for
+$p\ge 5$ (Lamzouri, Li and Soundararajan). This report examines how conservative these conditional
+bounds are in practice by computing $n(p)$ exactly for all \TotTen{} odd primes $p\le 10^{10}$.
+The largest value found is $n(p)=\MaxTen$, at $p=\MaxTenPrime$. For every record-setting prime
+with $p\ge 3\times 10^{4}$, the ratio $n(p)/(\ln p)^2$ lies between $0.19$ and $0.29$, so that the
+sharper bound exceeds the observed records by a factor of roughly $3.5$ to $5$, and Bach's bound
+by roughly $7$ to $10$, throughout the range. The distribution of $n(p)$ is also studied: the
+frequencies of the small values agree closely with the density $2^{-k}$ predicted by quadratic
+reciprocity, whereas large values are significantly rarer than predicted, with a deficit that
+shrinks as $p$ grows. All findings are numerical observations for $p\le 10^{10}$; no new theorem
+is claimed, and no conclusion is drawn for larger primes.
+\end{abstract}
+
+\section{Introduction}
+
+A residue $a$ is a \emph{quadratic residue} modulo a prime $p$ if it is congruent to a perfect square
+modulo $p$, and a \emph{quadratic non-residue} otherwise. Roughly half of all residue classes are
+non-residues, so one expects the smallest positive non-residue, denoted $n(p)$, to be small.
+Proving that it is small is surprisingly difficult. Unconditional results give only a small power
+of $p$, while the Generalized Riemann Hypothesis implies the far stronger bound
+$n(p)=O\big((\ln p)^2\big)$. Explicit constants for this bound are known, and this report asks a
+simple empirical question: \emph{how close do actual values of $n(p)$ come to the best known
+explicit GRH-conditional bounds?}
+
+The investigation is purely computational. For every odd prime $p\le 10^{10}$ we determine $n(p)$
+exactly, record the primes at which $n(p)$ attains a new maximum, and compare these records with
+the conditional bounds. We also study the empirical distribution of $n(p)$, which is the natural
+setting for a goodness-of-fit analysis and which reveals a systematic effect in the tail.
+
+\paragraph{Scope and limitations.}
+Nothing in this report is a theorem about $n(p)$ for all primes. A finite computation can
+neither prove nor disprove a statement that holds assuming GRH, and the observed behaviour for
+$p\le 10^{10}$ should not be extrapolated. Claims of proofs of the Riemann hypothesis and of GRH
+have recently been announced; at the time of writing they have not been established by the
+mathematical community, and nothing here depends on them. All computations below are
+unconditional. The explanations offered in Section~\ref{sec:dist} for the tail behaviour are
+stated as hypotheses and have not been proved.
+
+\paragraph{Organization.}
+Section~\ref{sec:background} fixes notation and states the relevant results from the literature.
+Section~\ref{sec:method} describes the algorithm and the checks used to validate it.
+Section~\ref{sec:results} compares the records with the conditional bounds, and
+Section~\ref{sec:dist} analyzes the distribution of $n(p)$. Section~\ref{sec:discussion}
+interprets the findings and Section~\ref{sec:conclusion} concludes.
+
+\section{Mathematical Background}\label{sec:background}
+
+Throughout, $p$ denotes an odd prime, $\ln$ the natural logarithm, $\pi(x)$ the number of primes
+$\le x$, and $q_1=2,\,q_2=3,\,q_3=5,\dots$ the primes in increasing order.
+
+\begin{definition}
+For an integer $a$ not divisible by $p$, the \emph{Legendre symbol} $\legendre{a}{p}$ equals $+1$ if
+$a$ is a square modulo $p$ and $-1$ otherwise. The \emph{least quadratic non-residue} modulo $p$ is
+\[
+ n(p)\;=\;\min\Big\{\,n\ge 1 : \legendre{n}{p}=-1\Big\}.
+\]
+\end{definition}
+
+For example, the squares modulo $7$ are $\{1,2,4\}$, so $n(7)=3$; the squares modulo $23$ are
+$\{1,2,3,4,6,8,9,12,13,16,18\}$, so $n(23)=5$. Since the Legendre symbol is completely
+multiplicative, a composite number whose prime factors are all residues is itself a residue; hence
+$n(p)$ is always a prime, and $n(p)=q_k$ means that $q_1,\dots,q_{k-1}$ are residues and $q_k$ is
+not. Two classical facts make the computation efficient. For an odd prime $q\ne p$,
+quadratic reciprocity gives
+\begin{equation}\label{eq:qr}
+ \legendre{q}{p}\;=\;\legendre{p}{q}\,(-1)^{\frac{p-1}{2}\cdot\frac{q-1}{2}},
+ \qquad
+ \legendre{2}{p}=\begin{cases}+1,& p\equiv \pm1 \pmod 8,\\ -1,& p\equiv\pm3\pmod 8.\end{cases}
+\end{equation}
+Thus $\legendre{q}{p}$ depends only on $p$ modulo $4q$ (and $\legendre{2}{p}$ only on $p$ modulo $8$).
+
+\subsection{Known bounds}
+
+By \emph{GRH} we mean the Riemann hypothesis for all Dirichlet $L$-functions $L(s,\chi)$ (called the
+Extended Riemann Hypothesis by some authors). For the bounds below only the quadratic character
+$\legendre{\cdot}{p}$ is needed. The following results are taken from the cited literature.
+
+\begin{theorem}[Ankeny \cite{ankeny}]\label{thm:ankeny}
+Assume GRH. Then $n(p)=O\big((\ln p)^2\big)$.
+\end{theorem}
+
+\begin{theorem}[Bach \cite{bach}]\label{thm:bach}
+Assume GRH. Then the least prime outside any proper subgroup of the multiplicative group modulo $p$ is
+less than $2(\ln p)^2$; in particular
+\begin{equation}\label{eq:bach}
+ n(p)\;<\;2\,(\ln p)^2 .
+\end{equation}
+\end{theorem}
+
+\begin{theorem}[Lamzouri--Li--Soundararajan \cite{llscorr}]\label{thm:lls}
+Assume GRH. For every prime $p\ge 5$,
+\begin{equation}\label{eq:lls}
+ n(p)\;<\;(\ln p)^2,
+\end{equation}
+and asymptotically $n(p)\le (0.8+o(1))(\ln p)^2$ as $p\to\infty$.
+\end{theorem}
+
+The bound \eqref{eq:bach} is attributed to Bach in \cite[Sec.~1.1]{llscorr}, and
+Theorem~\ref{thm:lls} improves on it. The condition $p\ge5$ in \eqref{eq:lls} is necessary: for $p=3$
+we have $n(3)=2>(\ln 3)^2\approx 1.21$. Unconditionally, Burgess \cite{burgess} obtained
+$n(p)\ll_\varepsilon p^{1/(4\sqrt e)+\varepsilon}$, but the implied constant is not explicit, so this
+bound cannot be compared numerically with computed values. Finally, the true order of
+magnitude is suspected, on probabilistic grounds, to be about $\ln p\,\ln\ln p$
+(see \cite[Sec.~1.1]{li}); this is a conjecture, not a theorem, and no constant is specified.
+
+\subsection{The distribution of $n(p)$}
+
+The following proposition is a standard consequence of quadratic reciprocity and Dirichlet's theorem
+on primes in arithmetic progressions; we include the short argument because it supplies the
+benchmark used in Section~\ref{sec:dist}.
+
+\begin{proposition}\label{prop:density}
+For each $k\ge1$ the primes $p$ with $n(p)=q_k$ have natural density $2^{-k}$ among all primes.
+\end{proposition}
+\begin{proof}[Sketch]
+The event $n(p)=q_k$ prescribes the signs of $\legendre{q_i}{p}$ for $i\le k$. By \eqref{eq:qr} it is
+determined by the residue class of $p$ modulo $M_k=8\,q_2q_3\cdots q_k$. Condition on the class of
+$p$ modulo $8$; this fixes the signs $(-1)^{(p-1)(q-1)/4}$ in \eqref{eq:qr}. By the Chinese remainder
+theorem the conditions $\legendre{p}{q_i}=\pm1$ ($2\le i\le k$) then each select exactly one half of
+the reduced classes modulo $q_i$, independently of one another, while the condition on
+$\legendre{2}{p}$ selects half of the four reduced classes modulo $8$. Hence a fraction $2^{-k}$ of the
+reduced classes modulo $M_k$ is admissible, and Dirichlet's theorem gives the stated density.
+\end{proof}
+
+Proposition~\ref{prop:density} is an asymptotic statement for fixed $k$. For a finite range
+$p\le N$ it says nothing unless $N$ is large compared with $M_k$, a point that matters below.
+
+\section{Computational Methodology}\label{sec:method}
+
+\subsection{Algorithm}
+
+Let $N=10^{10}$. For every odd prime $p\le N$ we computed $n(p)$ as follows.
+
+\begin{enumerate}[leftmargin=2em,itemsep=0pt]
+\item \textbf{Primes.} A segmented sieve of Eratosthenes (blocks of width $5\times10^{7}$, sieving
+primes up to $\sqrt N$) generated all primes in order.
+\item \textbf{Non-residue search.} For $p>400$, the primes $q=2,3,5,\dots$ (all $q<400$) were
+tested in turn, and $n(p)$ is the first $q$ with $\legendre{q}{p}=-1$. Each symbol was evaluated through
+\eqref{eq:qr} from a precomputed table of the symbols $\legendre{a}{q}$, $0\le a<q$, so that
+no modular exponentiation is needed. The test was vectorized over whole blocks of primes using
+NumPy. For $p\le 400$ the value was obtained directly from Euler's criterion
+$a^{(p-1)/2}\equiv -1\pmod p$. No prime in the range required a candidate $q\ge 400$.
+\item \textbf{Records.} A prime $p$ is \emph{record-setting} if $n(p)>n(p')$ for every smaller odd
+prime $p'$. The list of record-setting primes was extracted by tracking running maxima.
+\item \textbf{Histogram.} The number of primes with each value of $n(p)$ was tallied. For
+Section~\ref{sec:dist} the primes were additionally grouped into windows
+$[10^{j/2},10^{(j+1)/2})$ and, for several thresholds $t$, the number with $n(p)\ge t$ was counted
+in each window.
+\end{enumerate}
+
+The complete program is reproduced in Appendix~\ref{app:code}. The full run for $N=10^{10}$ took
+\textbf{about 170 seconds} on a single CPU core (Python 3.12.3, NumPy 2.5.4, SciPy 1.18.1).
+
+\subsection{Comparison metrics}
+
+For each record-setting prime we compute $(\ln p)^2$ and $2(\ln p)^2$, the right-hand sides of
+\eqref{eq:lls} and \eqref{eq:bach}, and the ratios
+\[
+ \rho(p)=\frac{n(p)}{(\ln p)^2},\qquad
+ \sigma(p)=\frac{n(p)}{\ln p\,\ln\ln p}.
+\]
+The ratio $\rho$ measures how far a computed value lies below the sharper bound (the ratio to
+Bach's bound is $\rho/2$). The ratio $\sigma$ is reported only for orientation: it compares with the
+conjectured order of magnitude, which carries no stated constant.
+
+\begin{remark}[Checking the bounds at record primes suffices]\label{rem:records}
+Both $(\ln p)^2$ and $2(\ln p)^2$ increase with $p$. If $p'$ is any odd prime and $p\le p'$ is the
+last record-setting prime not exceeding $p'$, then $n(p')\le n(p)$. Hence if
+$n(p)\le B(p)$ at every record-setting prime, where $B$ is increasing, then $n(p')\le B(p)\le B(p')$
+for all $p'$. For \eqref{eq:lls} one starts the argument at $p=5$, where $n(5)=2<(\ln 5)^2\approx2.59$,
+since $p=3$ is excluded.
+\end{remark}
+
+\subsection{Validation}
+
+The following independent checks were carried out.
+
+\begin{enumerate}[leftmargin=2em,itemsep=0pt]
+\item \emph{Brute force.} For all primes $p\le10^7$, the reciprocity-based code was compared with a
+direct implementation of Euler's criterion; the full histogram of $n(p)$ and the list of records
+agree exactly.
+\item \emph{Random spot checks.} $45{,}000$ primes, drawn by choosing random integers in
+$[10^6,10^9]$ ($20{,}000$), $[10^9,10^{10}]$ ($20{,}000$), and $[9\times10^9,10^{10}]$ ($5{,}000$) and
+taking the next prime, were tested with Euler's criterion. There were no mismatches. (This sampling
+is not uniform over primes, but it exercises the method at large $p$.)
+\item \emph{Records.} All $21$ record-setting primes were re-verified directly: for each,
+$n(p)$ is the least $n$ with $n^{(p-1)/2}\equiv-1\pmod p$.
+\item \emph{Prime counts.} The program counted \TotNine{} odd primes up to $10^9$ and
+\TotTen{} up to $10^{10}$, which equal $\pi(10^9)-1$ and $\pi(10^{10})-1$ for the known values
+$\pi(10^9)=50{,}847{,}534$ and $\pi(10^{10})=455{,}052{,}511$.
+\item \emph{Reproducibility.} The listing in Appendix~\ref{app:code} was run separately for
+$N=10^9$ and $N=10^{10}$ and reproduces the histogram, the record list, and the threshold counts
+used below exactly.
+\end{enumerate}
+
+\section{Numerical Results: Records Versus the Conditional Bounds}\label{sec:results}
+
+Table~\ref{tab:records} lists every record-setting prime up to $10^{10}$, together with the values of
+the two conditional bounds. The largest value found below $10^9$ is $n(p)=\MaxNine$ at
+$p=\MaxNinePrime$; extending to $10^{10}$ gives $n(p)=\MaxTen$ at $p=\MaxTenPrime$, where the bounds
+\eqref{eq:lls} and \eqref{eq:bach} equal approximately \LastLLS{} and \LastBach{} respectively.
+
+\begin{table}[t]
+\centering
+\caption{All record-setting primes $p\le10^{10}$, i.e.\ the primes at which $n(p)$ first exceeds
+all earlier values. Columns four and five are the right-hand sides of \eqref{eq:lls} and
+\eqref{eq:bach} (the former applies for $p\ge5$). The last column is $\sigma(p)$, shown only for
+$p\ge300$.}\label{tab:records}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+$p$ & $n(p)$ & $(\ln p)^2$ & $2(\ln p)^2$ & $\rho(p)$ & $\sigma(p)$\\
+\midrule
+$3$ & $2$ & $1.2$ & $2.4$ & $1.657$ & n/a \\
+$7$ & $3$ & $3.8$ & $7.6$ & $0.792$ & n/a \\
+$23$ & $5$ & $9.8$ & $19.7$ & $0.509$ & n/a \\
+$71$ & $7$ & $18.2$ & $36.3$ & $0.385$ & n/a \\
+$311$ & $11$ & $32.9$ & $65.9$ & $0.334$ & 1.10 \\
+$479$ & $13$ & $38.1$ & $76.2$ & $0.341$ & 1.16 \\
+$1{,}559$ & $17$ & $54.0$ & $108.1$ & $0.315$ & 1.16 \\
+$5{,}711$ & $19$ & $74.8$ & $149.7$ & $0.254$ & 1.02 \\
+$10{,}559$ & $23$ & $85.8$ & $171.7$ & $0.268$ & 1.12 \\
+$18{,}191$ & $29$ & $96.2$ & $192.4$ & $0.301$ & 1.29 \\
+$31{,}391$ & $31$ & $107.2$ & $214.4$ & $0.289$ & 1.28 \\
+$366{,}791$ & $43$ & $164.2$ & $328.3$ & $0.262$ & 1.32 \\
+$3{,}818{,}929$ & $47$ & $229.7$ & $459.4$ & $0.205$ & 1.14 \\
+$9{,}257{,}329$ & $53$ & $257.3$ & $514.6$ & $0.206$ & 1.19 \\
+$22{,}000{,}801$ & $59$ & $285.8$ & $571.7$ & $0.206$ & 1.23 \\
+$36{,}415{,}991$ & $61$ & $303.1$ & $606.3$ & $0.201$ & 1.23 \\
+$48{,}473{,}881$ & $67$ & $313.2$ & $626.3$ & $0.214$ & 1.32 \\
+$120{,}293{,}879$ & $73$ & $346.2$ & $692.3$ & $0.211$ & 1.34 \\
+$131{,}486{,}759$ & $83$ & $349.5$ & $699.0$ & $0.237$ & 1.52 \\
+$2{,}929{,}911{,}599$ & $97$ & $475.2$ & $950.3$ & $0.204$ & 1.44 \\
+$7{,}979{,}490{,}791$ & $101$ & $519.8$ & $1039.7$ & $0.194$ & 1.42 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_records.pdf}
+\caption{(a) Record values of $n(p)$ (blue) against the GRH-conditional bounds $2(\ln p)^2$ of Bach
+(orange) and $(\ln p)^2$ of Lamzouri--Li--Soundararajan (dashed, $p\ge5$), on logarithmic axes.
+(b) The ratio $\rho(p)=n(p)/(\ln p)^2$ at the record-setting primes, with the two bounds
+shown as horizontal lines at $2$ and $1$.}\label{fig:records}
+\end{figure}
+
+\paragraph{Observations.}
+\begin{enumerate}[leftmargin=2em,itemsep=0pt]
+\item \emph{The bounds hold throughout.} At every record-setting prime $n(p)$ lies below both
+\eqref{eq:lls} (for $p\ge5$) and \eqref{eq:bach}, so by Remark~\ref{rem:records} both inequalities
+hold for every odd prime up to $10^{10}$. This is the expected outcome and is consistent with GRH,
+but it is not evidence for GRH beyond the range tested: the bounds are conditional statements, and a
+single violation would have contradicted GRH, whereas their absence in a finite range proves nothing.
+\item \emph{The bound is loose by a roughly constant factor.} The ratio $\rho(p)$ is largest for the
+smallest primes (for $p\ge5$ the maximum is \MaxRatioGeFive{}, at $p=7$) and then decreases, as
+shown in Figure~\ref{fig:records}(b). For all records with $p\ge3\times10^{4}$ it lies between
+$0.19$ and $0.29$; at the largest record, $\rho=\LastRatio$. Equivalently, the sharper bound
+exceeds the records by a factor of about $3.5$ to $5$ and Bach's bound by about $7$ to $10$.
+\item \emph{Consistency with the conjectured order.} For $p\ge300$ the quantity $\sigma(p)$ ranges
+between $1.02$ and $1.52$ and drifts upward only slowly. This is compatible with growth on the scale
+$\ln p\,\ln\ln p$, but the range is far too short to distinguish that scale from, say,
+$(\ln p)^{1+\delta}$ for small $\delta$, and the table does not establish any rate of growth.
+\end{enumerate}
+
+\section{The Distribution of $n(p)$ and a Tail Effect}\label{sec:dist}
+
+\subsection{Comparison with the density $2^{-k}$}
+
+Proposition~\ref{prop:density} predicts that the number of odd primes $p\le N$ with $n(p)=q_k$ is
+about $E_k=\pi_{\mathrm{odd}}(N)\,2^{-k}$. Figure~\ref{fig:dist} compares the observed frequencies for
+$N=10^9$ with this prediction, and Appendix~\ref{app:dist} lists the counts. To summarize
+the fit we grouped the values into the $23$ cells $n(p)=q_k$ for $k\le 23$ (those with $E_k\ge5$)
+together with one cell for all larger values, and computed Pearson's statistic
+$\chi^2=\sum_k (O_k-E_k)^2/E_k$ over the \NumCells{} cells.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_dist.pdf}
+\caption{Distribution of $n(p)$ for odd primes $p<10^9$ (\TotNine{} primes). (a) Observed fraction
+of primes with $n(p)=q_k$ against the prediction $2^{-k}$. (b) Standardized residuals
+$z_k=(O_k-E_k)/\sqrt{E_k}$; bars with $|z_k|\ge3$ are highlighted in orange, dotted lines mark $\pm2$.}\label{fig:dist}
+\end{figure}
+
+\paragraph{Results.} The overall test rejects the prediction decisively: $\chi^2=\ChiSq$ on
+$\ChiDF$ degrees of freedom ($p$-value $\approx\ChiP$). The source of the rejection is specific,
+however (Figure~\ref{fig:dist}b).
+
+\begin{itemize}[leftmargin=2em,itemsep=0pt]
+\item \emph{The bulk fits remarkably well.} For the $\BulkCells$ values $n(p)\le31$, every standardized
+residual satisfies $|z_k|<0.54$, and $\sum z_k^2=\BulkChi$. That is much smaller than the value near
+$\BulkCells$ expected if the counts were independent random draws (the corresponding lower-tail
+probability is about $\BulkCdf$). Since the primes are not random samples, a better-than-random fit
+is plausible, but this has not been investigated further.
+\item \emph{Large values are too rare.} Starting at $n(p)=41$ the observed counts are consistently
+below the prediction, with $z_k$ between $-4.6$ and $-6.8$ for $n(p)\in\{41,43,47,53,59,61\}$, and no
+prime below $10^9$ has $n(p)>83$ although the last cell has expectation $\approx6$.
+\end{itemize}
+
+Because the primes are generated deterministically, the usual interpretation of the $p$-value
+(a probability under random sampling) does not apply literally. The point of the test is the
+qualitative pattern: a bulk that agrees with the density and a tail that falls short.
+
+\subsection{Does the deficit shrink as $p$ grows?}
+
+To test whether the tail deficit is a finite-range effect, the count of primes with $n(p)\ge t$,
+for $t\in\{37,41,47\}$, was tallied in windows $[10^{j/2},10^{(j+1)/2})$ up to $10^{10}$ and
+compared with the prediction $\pi_{\mathrm{odd}}\cdot2^{-(k-1)}$, where $t=q_k$.
+Table~\ref{tab:tail} and Figure~\ref{fig:tail} show the ratio of observed to predicted counts.
+
+\begin{table}[t]
+\centering
+\caption{Primes with $n(p)\ge41$ and $n(p)\ge47$ in successive windows: number of odd primes in the
+window, observed count $O$, predicted count $E=(\text{primes})\cdot2^{-(k-1)}$ with $k=13$ and $k=15$
+respectively, and the ratio $O/E$. Windows with $E<30$ are omitted.}\label{tab:tail}
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+ & & \multicolumn{3}{c}{$n(p)\ge41$} & \multicolumn{3}{c}{$n(p)\ge47$}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+window for $p$ & primes & $O$ & $E$ & $O/E$ & $O$ & $E$ & $O/E$\\
+\midrule
+$10^{6}$--$10^{6.5}$ & $149{,}149$ & $11$ & $36$ & $0.302$ & n/a & n/a & n/a \\
+$10^{6.5}$--$10^{7}$ & $436{,}932$ & $55$ & $107$ & $0.516$ & n/a & n/a & n/a \\
+$10^{7}$--$10^{7.5}$ & $1{,}287{,}378$ & $232$ & $314$ & $0.738$ & $37$ & $79$ & $0.471$ \\
+$10^{7.5}$--$10^{8}$ & $3{,}809{,}498$ & $734$ & $930$ & $0.789$ & $130$ & $233$ & $0.559$ \\
+$10^{8}$--$10^{8.5}$ & $11{,}321{,}211$ & $2{,}479$ & $2{,}764$ & $0.897$ & $543$ & $691$ & $0.786$ \\
+$10^{8.5}$--$10^{9}$ & $33{,}764{,}868$ & $7{,}502$ & $8{,}243$ & $0.910$ & $1{,}632$ & $2{,}061$ & $0.792$ \\
+$10^{9}$--$10^{9.5}$ & $101{,}029{,}398$ & $23{,}420$ & $24{,}665$ & $0.950$ & $5{,}394$ & $6{,}166$ & $0.875$ \\
+$10^{9.5}$--$10^{10}$ & $303{,}175{,}579$ & $72{,}196$ & $74{,}017$ & $0.975$ & $17{,}118$ & $18{,}504$ & $0.925$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figs/fig_tail.pdf}
+\caption{Observed-to-predicted ratio for the number of primes with $n(p)\ge t$ in half-decade windows
+(thresholds $t=37,41,47$). Error bars are one Poisson standard deviation, $\sqrt{O}/E$. The dashed
+line at $1$ is the coin-flip prediction.}\label{fig:tail}
+\end{figure}
+
+For each threshold the ratio rises steadily toward $1$. For $n(p)\ge41$ it climbs from $0.30$ in the
+window $[10^6,10^{6.5})$ to $0.975$ in $[10^{9.5},10^{10})$; larger thresholds lag behind smaller ones
+(the ratio for $n(p)\ge47$ is $0.925$ in the last window). The deficit has not disappeared: in the
+last window the shortfall for $n(p)\ge41$ is $2.5\%$ with a Poisson standard error of about $0.4\%$,
+so it remains statistically visible, but it is shrinking.
+
+\subsection{First appearances of large values}
+
+A second view of the same effect: the record-setting primes are the first primes at which $n(p)$
+reaches a given size. If the events $n(p)\ge q_k$ occurred as independent coin flips with probability
+$2^{-(k-1)}$, the first occurrence should be near the point $x_k$ at which the expected number of
+such primes, $\mathrm{li}(x)\,2^{-(k-1)}$, reaches $1$ (here $\mathrm{li}$ is the logarithmic integral,
+used as an approximation to $\pi(x)$). Table~\ref{tab:first} compares $x_k$ with the actual record
+primes. Every record with $n(p)\ge 31$ appears later than the coin-flip scale, by factors between
+$1.8$ and $26.8$. For comparison, up to $10^{10}$ the coin-flip prediction gives about $54$ primes with
+$n(p)\ge89$ and about $14$ with $n(p)\ge101$, whereas exactly $9$ and $1$ were found.
+
+\begin{table}[t]
+\centering
+\caption{For each record with $n(p)=q_k\ge31$: the least prime $p$ with $n(p)\ge q_k$, the coin-flip
+scale $x_k$ defined by $\mathrm{li}(x_k)=2^{k-1}$, and the ratio $p/x_k$.}\label{tab:first}
+\small
+\begin{tabular}{rrrrr}
+\toprule
+$n(p)$ & $k$ & first prime $p$ & $x_k$ & $p/x_k$\\
+\midrule
+$31$ & $11$ & $31{,}391$ & $7.98\times 10^{3}$ & $3.9$ \\
+$43$ & $14$ & $366{,}791$ & $8.36\times 10^{4}$ & $4.4$ \\
+$47$ & $15$ & $3{,}818{,}929$ & $1.8\times 10^{5}$ & $21.2$ \\
+$53$ & $16$ & $9{,}257{,}329$ & $3.85\times 10^{5}$ & $24.0$ \\
+$59$ & $17$ & $22{,}000{,}801$ & $8.2\times 10^{5}$ & $26.8$ \\
+$61$ & $18$ & $36{,}415{,}991$ & $1.74\times 10^{6}$ & $20.9$ \\
+$67$ & $19$ & $48{,}473{,}881$ & $3.68\times 10^{6}$ & $13.2$ \\
+$73$ & $21$ & $120{,}293{,}879$ & $1.63\times 10^{7}$ & $7.4$ \\
+$83$ & $23$ & $131{,}486{,}759$ & $7.14\times 10^{7}$ & $1.8$ \\
+$97$ & $25$ & $2{,}929{,}911{,}599$ & $3.1\times 10^{8}$ & $9.4$ \\
+$101$ & $26$ & $7{,}979{,}490{,}791$ & $6.45\times 10^{8}$ & $12.4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{A hypothesis for the tail deficit}
+
+The event $n(p)\ge q_k$ restricts $p$ to certain residue classes modulo
+$M_{k-1}=8\,q_2\cdots q_{k-1}$ (see the proof of Proposition~\ref{prop:density}). For the thresholds
+studied, $M$ equals \ModA{} for $n(p)\ge37$, \ModB{} for $n(p)\ge41$, and \ModC{} for $n(p)\ge47$,
+that is, orders of magnitude larger than the range $p\le10^{10}$. The density $2^{-k}$ is the correct
+limit for fixed $k$, but when the modulus greatly exceeds the range of $p$ the usual equidistribution
+input that would make the counts track that density is not available. The data are compatible with a
+reading in which the deficit is a finite-range effect that fades as $p$ grows relative to $M_{k-1}$:
+it is larger for larger thresholds and decreases as the range increases. \emph{This is a hypothesis,
+not a result.} It has not been tested beyond the evidence above (for example, by varying the
+modulus structure or comparing with a model for the first-occurrence times), and other explanations
+have not been ruled out.
+
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{How conservative is the bound?}
+Within $p\le10^{10}$, the best known explicit GRH bound, $(\ln p)^2$, lies above the observed records
+by a factor of roughly $3.5$ to $5$, and Bach's older bound by roughly $7$ to $10$. The ratio
+$\rho(p)$ has settled near $0.2$ over the last four decades of $p$ and is not visibly tending to $0$ or
+to a positive limit; a slow decay such as $\ln\ln p/\ln p$ cannot be excluded or confirmed. In this
+sense the bound is conservative by a constant-size factor in the tested range, and no claim is made
+about the asymptotic ratio. The unconditional Burgess exponent cannot be tested numerically because its
+constants are unspecified.
+
+\paragraph{What the computation does and does not show.}
+The data are consistent with the conditional bounds and with a true order of magnitude well below
+them, but computation to $10^{10}$ cannot test an inequality whose content is asymptotic, and
+conditional bounds are not evidence for the hypothesis they assume. The records are extreme values of a
+slowly growing function, and each new record requires an increasingly rare coincidence of residue
+conditions; this is why the record list in Table~\ref{tab:records} is short.
+
+\paragraph{The distribution of $n(p)$.}
+The excellent fit in the bulk and the deficiency in the tail are both observations about
+$p\le 10^{10}$. The tail deficit appears to shrink with $p$, which is the behaviour one would expect
+if the coin-flip density is the correct limit; however, the explanation in Section~\ref{sec:dist} is
+conjectural. Statistical tests on primes should be read qualitatively, as noted above.
+
+\paragraph{Limitations.}
+(i) The range ends at $10^{10}$. (ii) Only the quadratic character was considered. (iii) The
+computation of records uses exhaustive enumeration, which does not scale to much larger ranges
+without more specialized methods. (iv) The tail analysis uses naive densities, not a refined model.
+
+\section{Conclusion}\label{sec:conclusion}
+
+For all \TotTen{} odd primes up to $10^{10}$ we computed the least quadratic non-residue exactly.
+The largest value is $n(p)=\MaxTen$, at $p=\MaxTenPrime$. Both the Bach bound $2(\ln p)^2$ and the
+sharper bound $(\ln p)^2$ hold for every prime in the range, with the sharper bound exceeding the
+observed records by a factor of roughly $3.5$ to $5$ for $p\ge3\times10^4$. Hence, in this range, the GRH
+bound is conservative by a factor of about $3.5$ to $5$ relative to the best known explicit constant,
+with no conclusion about larger primes.
+
+The distribution of $n(p)$ follows the density $2^{-k}$ closely for small values, while large values
+are rarer than that density predicts, by an amount that shrinks as $p$ grows. A possible
+explanation in terms of the size of the moduli involved is proposed as a hypothesis.
+
+\paragraph{Possible extensions.} (1) Reach larger ranges by searching directly for primes in the
+residue classes that force long runs of residues, rather than testing every prime. (2) Test the
+modulus-size hypothesis, for example by studying the first-occurrence times quantitatively.
+(3) Repeat the study for least $k$-th power non-residues, or for primes in fixed residue classes.
+(4) Compare the record growth with the conjectured $\ln p\,\ln\ln p$ order using larger data.
+
+\section*{Acknowledgments}
+This project was carried out with assistance from Claude, an AI model developed by
+Anthropic. Claude wrote and ran the computer code, produced the figures and tables, helped locate and
+check the literature cited, and helped draft and typeset this report. The author selected the project
+from suggestions made during that collaboration, directed the analysis, edited and helped with the draft,
+and reviewed the results. Any errors remain the author's responsibility.
+
+\begin{thebibliography}{9}\small
+\bibitem{ankeny} N.~C.~Ankeny, \emph{The least quadratic non residue}, Ann.\ of Math.\ (2) \textbf{55} (1952), 65--72.
+\bibitem{bach} E.~Bach, \emph{Explicit bounds for primality testing and related problems}, Math.\ Comp.\ \textbf{55} (1990), no.~191, 355--380.
+\bibitem{burgess} D.~A.~Burgess, \emph{The distribution of quadratic residues and non-residues}, Mathematika \textbf{4} (1957), 106--112.
+\bibitem{llscorr} Y.~Lamzouri, X.~Li, and K.~Soundararajan, \emph{Conditional bounds for the least quadratic non-residue and related problems}, Math.\ Comp.\ \textbf{84} (2015), no.~295, 2391--2412.
+\bibitem{li} X.~Li, \emph{The smallest prime that does not split completely in a number field}, Algebra Number Theory \textbf{6} (2012), no.~6, 1061--1096.
+\end{thebibliography}
+
+\appendix
+\section{Counts of $n(p)$ for $p<10^9$}\label{app:dist}
+
+\begin{table}[h]
+\centering
+\caption{Observed count $O$, predicted count $E=\pi_{\mathrm{odd}}(10^9)\,2^{-k}$ with $n(p)=q_k$, and
+standardized residual $z=(O-E)/\sqrt E$, for the \TotNine{} odd primes below $10^9$. The last row
+pools all larger values.}
+\small
+\begin{tabular}{rrrr}
+\toprule
+$n(p)$ & $O$ & $E$ & $z$\\
+\midrule
+$2$ & $25{,}424{,}611$ & $25{,}423{,}766$ & $+0.17$ \\
+$3$ & $12{,}712{,}049$ & $12{,}711{,}883$ & $+0.05$ \\
+$5$ & $6{,}356{,}752$ & $6{,}355{,}942$ & $+0.32$ \\
+$7$ & $3{,}177{,}854$ & $3{,}177{,}971$ & $-0.07$ \\
+$11$ & $1{,}589{,}217$ & $1{,}588{,}985$ & $+0.18$ \\
+$13$ & $794{,}016$ & $794{,}493$ & $-0.53$ \\
+$17$ & $397{,}359$ & $397{,}246$ & $+0.18$ \\
+$19$ & $198{,}720$ & $198{,}623$ & $+0.22$ \\
+$23$ & $99{,}313$ & $99{,}312$ & $+0.00$ \\
+$29$ & $49{,}590$ & $49{,}656$ & $-0.30$ \\
+$31$ & $24{,}760$ & $24{,}828$ & $-0.43$ \\
+$37$ & $12{,}274$ & $12{,}414$ & $-1.26$ \\
+$41$ & $5{,}848$ & $6{,}207$ & $-4.56$ \\
+$43$ & $2{,}820$ & $3{,}103$ & $-5.09$ \\
+$47$ & $1{,}331$ & $1{,}552$ & $-5.60$ \\
+$53$ & $593$ & $775.9$ & $-6.57$ \\
+$59$ & $259$ & $387.9$ & $-6.55$ \\
+$61$ & $99$ & $194.0$ & $-6.82$ \\
+$67$ & $41$ & $97.0$ & $-5.68$ \\
+$71$ & $14$ & $48.5$ & $-4.95$ \\
+$73$ & $8$ & $24.2$ & $-3.30$ \\
+$79$ & $3$ & $12.1$ & $-2.62$ \\
+$83$ & $2$ & $6.1$ & $-1.65$ \\
+$\geq 89$ & $0$ & $6.1$ & $-2.46$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Program listing}\label{app:code}
+The listing below is the exact program used (file \texttt{nonresidue\_search.py}); run as
+\texttt{python3 nonresidue\_search.py 1e10}. For the window counts of Section~\ref{sec:dist} the same
+routine was used with an added tally of primes by size window.
+
+\lstinputlisting{nonresidue_search.py}
+
+\end{document}
